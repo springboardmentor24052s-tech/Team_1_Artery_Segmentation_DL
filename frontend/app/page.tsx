@@ -30,10 +30,12 @@ export default function Page() {
   const [uploadedPayload, setUploadedPayload] = useState<UploadedScanPayload | null>(null);
   const [latestAnalysisResult, setLatestAnalysisResult] = useState<DiagnosticResult | null>(null);
 
-  // Restore authenticated session from localStorage if available
+  // Restore authenticated session from localStorage or sessionStorage if available
   useEffect(() => {
     try {
-      const savedUserJson = localStorage.getItem('stenovision_active_user');
+      const savedUserJson =
+        localStorage.getItem('stenovision_active_user') ||
+        sessionStorage.getItem('stenovision_active_user');
       if (savedUserJson) {
         const savedUser = JSON.parse(savedUserJson);
         if (savedUser && savedUser.id) {
@@ -54,16 +56,22 @@ export default function Page() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleLogin = (user: SystemUser, token?: string) => {
+  const handleLogin = (user: SystemUser, token?: string, rememberMe = true) => {
     setCurrentUser(user);
     setIsAuthenticated(true);
     const roleConfig = ROLE_CONFIGURATIONS[user.role];
     setCurrentScreen(roleConfig ? roleConfig.homeScreen : 'dashboard');
     try {
-      localStorage.setItem('stenovision_active_user', JSON.stringify(user));
+      const targetStorage = rememberMe ? localStorage : sessionStorage;
+      const otherStorage = rememberMe ? sessionStorage : localStorage;
+      targetStorage.setItem('stenovision_active_user', JSON.stringify(user));
       if (token) {
-        localStorage.setItem('stenovision_token', token);
+        targetStorage.setItem('stenovision_token', token);
+        targetStorage.setItem('stenovision_jwt_token', token);
       }
+      otherStorage.removeItem('stenovision_active_user');
+      otherStorage.removeItem('stenovision_token');
+      otherStorage.removeItem('stenovision_jwt_token');
     } catch {
       // Ignore storage write error
     }
@@ -75,6 +83,10 @@ export default function Page() {
     try {
       localStorage.removeItem('stenovision_active_user');
       localStorage.removeItem('stenovision_token');
+      localStorage.removeItem('stenovision_jwt_token');
+      sessionStorage.removeItem('stenovision_active_user');
+      sessionStorage.removeItem('stenovision_token');
+      sessionStorage.removeItem('stenovision_jwt_token');
     } catch {
       // Ignore storage removal error
     }

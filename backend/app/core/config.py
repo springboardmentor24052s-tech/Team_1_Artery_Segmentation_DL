@@ -26,6 +26,13 @@ class Settings(BaseSettings):
     STORAGE_ROOT: str = "storage"
     MAX_UPLOAD_MB: int = 50
 
+    # Optional SMTP Configuration for Email OTP & Password Reset
+    SMTP_HOST: str | None = None
+    SMTP_PORT: int = 587
+    SMTP_USER: str | None = None
+    SMTP_PASSWORD: str | None = None
+    SMTP_FROM_EMAIL: str | None = None
+
     model_config = SettingsConfigDict(env_file=(ENV_PATH, ".env"), extra="ignore")
 
 

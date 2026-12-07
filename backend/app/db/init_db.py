@@ -66,6 +66,29 @@ def _migrate_columns() -> None:
                 conn.execute(text("ALTER TABLE users ADD COLUMN department VARCHAR(100) DEFAULT 'Cardiovascular Research'"))
             if "last_login_at" not in user_cols:
                 conn.execute(text("ALTER TABLE users ADD COLUMN last_login_at TIMESTAMP WITH TIME ZONE"))
+            if "username" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN username VARCHAR(60)"))
+                conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_username ON users (username)"))
+            if "phone_number" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN phone_number VARCHAR(30)"))
+            if "terms_accepted" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN terms_accepted BOOLEAN DEFAULT FALSE"))
+            if "email_verified" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN email_verified BOOLEAN DEFAULT TRUE"))
+            if "verification_otp" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN verification_otp VARCHAR(12)"))
+            if "verification_otp_expires_at" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN verification_otp_expires_at TIMESTAMP WITH TIME ZONE"))
+            if "two_factor_enabled" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN two_factor_enabled BOOLEAN DEFAULT FALSE"))
+            if "two_factor_otp" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN two_factor_otp VARCHAR(12)"))
+            if "two_factor_otp_expires_at" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN two_factor_otp_expires_at TIMESTAMP WITH TIME ZONE"))
+            if "reset_otp" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN reset_otp VARCHAR(12)"))
+            if "reset_otp_expires_at" not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN reset_otp_expires_at TIMESTAMP WITH TIME ZONE"))
             # Migrate legacy roles to official platform display roles
             conn.execute(text("UPDATE users SET role = 'Radiologist / Clinician' WHERE role IN ('SENIOR_RADIOLOGIST', 'radiologist', 'senior_radiologist', 'RADIOLOGIST_CLINICIAN')"))
             conn.execute(text("UPDATE users SET role = 'Medical Researcher' WHERE role IN ('PRINCIPAL_INVESTIGATOR', 'principal_investigator', 'MEDICAL_RESEARCHER')"))
@@ -115,6 +138,8 @@ def init_db() -> None:
                     role=p["role"],
                     department=p["department"],
                     is_active=True,
+                    email_verified=True,
+                    terms_accepted=True,
                 )
                 db.add(u)
             else:
@@ -122,5 +147,7 @@ def init_db() -> None:
                 existing.full_name = p["name"]
                 existing.hashed_password = get_password_hash(p["password"])
                 existing.is_active = True
+                existing.email_verified = True
+                existing.terms_accepted = True
         db.commit()
         logger.info("[DATABASE] Initialized schema and synchronized 5 platform personnel accounts.")

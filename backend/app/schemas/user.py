@@ -2,16 +2,23 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
-from app.models.user import Role
-
 
 class UserCreate(BaseModel):
     email: EmailStr
     full_name: str = Field(min_length=2, max_length=100)
+    username: str | None = Field(default=None, max_length=60)
+    phone_number: str | None = Field(default=None, max_length=30)
     password: str = Field(min_length=8, max_length=72)  # bcrypt's limit is 72 bytes
+    confirm_password: str | None = Field(default=None, min_length=8, max_length=72)
+    terms_accepted: bool = False
 
 
-class AdminUserCreate(UserCreate):
+class AdminUserCreate(BaseModel):
+    email: EmailStr
+    full_name: str = Field(min_length=2, max_length=100)
+    username: str | None = Field(default=None, max_length=60)
+    phone_number: str | None = Field(default=None, max_length=30)
+    password: str = Field(min_length=8, max_length=72)
     role: str
 
 
@@ -24,10 +31,51 @@ class UserRead(BaseModel):
 
     id: int
     email: EmailStr
+    username: str | None = None
+    phone_number: str | None = None
     full_name: str
     role: str
     is_active: bool
+    email_verified: bool = True
+    two_factor_enabled: bool = False
     last_login_at: datetime | None = None
+
+
+class RegisterResponse(BaseModel):
+    message: str
+    email: EmailStr
+    email_verified: bool = False
+    verification_mode: str = "otp"
+    dev_otp: str | None = None
+    user: UserRead
+
+
+class VerifyEmailRequest(BaseModel):
+    email: EmailStr
+    otp: str = Field(min_length=4, max_length=12)
+
+
+class ResendOtpRequest(BaseModel):
+    email: EmailStr
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    email: EmailStr
+    otp: str = Field(min_length=4, max_length=12)
+    new_password: str = Field(min_length=8, max_length=72)
+
+
+class TwoFactorVerifyRequest(BaseModel):
+    challenge_token: str
+    otp: str = Field(min_length=4, max_length=12)
+
+
+class TwoFactorToggleRequest(BaseModel):
+    enabled: bool
 
 
 class LoginAuditEntry(BaseModel):
@@ -52,5 +100,9 @@ class UserAuditResponse(BaseModel):
 
 
 class Token(BaseModel):
-    access_token: str
+    access_token: str | None = None
     token_type: str = "bearer"
+    requires_2fa: bool = False
+    challenge_token: str | None = None
+    dev_otp: str | None = None
+    user: UserRead | None = None

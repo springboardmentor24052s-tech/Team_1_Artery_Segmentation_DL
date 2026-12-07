@@ -741,3 +741,254 @@ export async function fetchUserAudit(limit = 50): Promise<UserAuditResponse | nu
   }
 }
 
+export interface AuthUserRecord {
+  id: number;
+  email: string;
+  username?: string | null;
+  phone_number?: string | null;
+  full_name: string;
+  role: string;
+  is_active: boolean;
+  email_verified?: boolean;
+  two_factor_enabled?: boolean;
+  last_login_at?: string | null;
+}
+
+export interface AuthTokenResponse {
+  access_token?: string | null;
+  token_type?: string;
+  requires_2fa?: boolean;
+  challenge_token?: string | null;
+  dev_otp?: string | null;
+  user?: AuthUserRecord | null;
+}
+
+export interface RegisterPayload {
+  full_name: string;
+  email: string;
+  username?: string;
+  phone_number?: string;
+  password: string;
+  confirm_password: string;
+  terms_accepted: boolean;
+}
+
+export interface RegisterApiResponse {
+  message: string;
+  email: string;
+  email_verified: boolean;
+  verification_mode: string;
+  dev_otp?: string | null;
+  user: AuthUserRecord;
+}
+
+function getAuthToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  return (
+    localStorage.getItem('stenovision_token') ||
+    localStorage.getItem('stenovision_jwt_token') ||
+    sessionStorage.getItem('stenovision_token') ||
+    sessionStorage.getItem('stenovision_jwt_token')
+  );
+}
+
+function buildAuthHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  const headers: Record<string, string> = { Accept: 'application/json', ...extra };
+  const token = getAuthToken();
+  if (token && token !== 'demo_clinical_jwt_session') {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
+}
+
+async function parseErrorDetail(res: Response, fallback: string): Promise<string> {
+  try {
+    const body = await res.json();
+    if (typeof body?.detail === 'string') return body.detail;
+    if (Array.isArray(body?.detail) && body.detail[0]?.msg) return body.detail[0].msg;
+  } catch {
+    // ignore JSON parse failure
+  }
+  return fallback;
+}
+
+export async function loginWithCredentials(
+  identifier: string,
+  password: string
+): Promise<AuthTokenResponse> {
+  const formData = new URLSearchParams();
+  formData.append('username', identifier.trim());
+  formData.append('password', password);
+
+  const res = await fetch(`${API_BASE_URL}/api/v1/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: formData.toString(),
+  });
+
+  if (!res.ok) {
+    throw new Error(await parseErrorDetail(res, 'Incorrect email/username or password'));
+  }
+  return await res.json();
+}
+
+export async function fetchCurrentUser(token?: string): Promise<AuthUserRecord | null> {
+  try {
+    const authToken = token || getAuthToken();
+    if (!authToken || authToken === 'demo_clinical_jwt_session') return null;
+    const res = await fetch(`${API_BASE_URL}/api/v1/auth/me`, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${authToken}`,
+      },
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function registerAccount(payload: RegisterPayload): Promise<RegisterApiResponse> {
+  const res = await fetch(`${API_BASE_URL}/api/v1/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    throw new Error(await parseErrorDetail(res, 'Registration failed'));
+  }
+  return await res.json();
+}
+
+export async function verifyEmailOtp(email: string, otp: string): Promise<AuthTokenResponse> {
+  const res = await fetch(`${API_BASE_URL}/api/v1/auth/verify-email`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ email, otp }),
+  });
+  if (!res.ok) {
+    throw new Error(await parseErrorDetail(res, 'Verification failed'));
+  }
+  return await res.json();
+}
+
+export async function resendVerificationOtp(
+  email: string
+): Promise<{ message: string; dev_otp?: string | null }> {
+  const res = await fetch(`${API_BASE_URL}/api/v1/auth/resend-otp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+  if (!res.ok) {
+    throw new Error(await parseErrorDetail(res, 'Could not resend verification code'));
+  }
+  return await res.json();
+}
+
+export async function verifyTwoFactorOtp(
+  challengeToken: string,
+  otp: string
+): Promise<AuthTokenResponse> {
+  const res = await fetch(`${API_BASE_URL}/api/v1/auth/verify-2fa`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ challenge_token: challengeToken, otp }),
+  });
+  if (!res.ok) {
+    throw new Error(await parseErrorDetail(res, 'Invalid two-factor code'));
+  }
+  return await res.json();
+}
+
+export async function toggleTwoFactor(enabled: boolean): Promise<AuthUserRecord> {
+  const res = await fetch(`${API_BASE_URL}/api/v1/auth/2fa/toggle`, {
+    method: 'POST',
+    headers: buildAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ enabled }),
+  });
+  if (!res.ok) {
+    throw new Error(await parseErrorDetail(res, 'Could not update two-factor setting'));
+  }
+  return await res.json();
+}
+
+export async function requestPasswordReset(
+  email: string
+): Promise<{ message: string; dev_otp?: string | null }> {
+  const res = await fetch(`${API_BASE_URL}/api/v1/auth/forgot-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+  if (!res.ok) {
+    throw new Error(await parseErrorDetail(res, 'Could not send reset code'));
+  }
+  return await res.json();
+}
+
+export async function confirmPasswordReset(
+  email: string,
+  otp: string,
+  newPassword: string
+): Promise<{ message: string }> {
+  const res = await fetch(`${API_BASE_URL}/api/v1/auth/reset-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ email, otp, new_password: newPassword }),
+  });
+  if (!res.ok) {
+    throw new Error(await parseErrorDetail(res, 'Could not reset password'));
+  }
+  return await res.json();
+}
+
+export async function fetchUsers(): Promise<AuthUserRecord[] | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/v1/users/?limit=100`, {
+      method: 'GET',
+      headers: buildAuthHeaders(),
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function createAdminUser(payload: {
+  full_name: string;
+  email: string;
+  username?: string;
+  phone_number?: string;
+  password: string;
+  role: string;
+}): Promise<AuthUserRecord> {
+  const res = await fetch(`${API_BASE_URL}/api/v1/users/`, {
+    method: 'POST',
+    headers: buildAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    throw new Error(await parseErrorDetail(res, 'Failed to create user account'));
+  }
+  return await res.json();
+}
+
+export async function updateAdminUserRole(
+  userId: number,
+  role: string
+): Promise<AuthUserRecord> {
+  const res = await fetch(`${API_BASE_URL}/api/v1/users/${userId}/role`, {
+    method: 'PATCH',
+    headers: buildAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ role }),
+  });
+  if (!res.ok) {
+    throw new Error(await parseErrorDetail(res, 'Failed to update user role'));
+  }
+  return await res.json();
+}
+

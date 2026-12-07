@@ -2,12 +2,29 @@
 
 import React, { useEffect, useState } from 'react';
 import { INITIAL_USERS, SystemUser } from '@/lib/mockData';
-import { UserRole, canManageUsers } from '@/lib/permissions';
-import { fetchUserAudit, LoginAuditEntry } from '@/lib/api';
+import { UserRole, canManageUsers, ROLE_CONFIGURATIONS } from '@/lib/permissions';
+import {
+  createAdminUser,
+  fetchUserAudit,
+  fetchUsers,
+  LoginAuditEntry,
+} from '@/lib/api';
 import { DataTable, Column } from '../DataTable';
 import { StatusIndicator } from '../StatusIndicator';
 import { UserAvatar } from '../UserAvatar';
-import { Users, UserPlus, Check, ArrowRight, X, ShieldCheck, RefreshCw, History } from 'lucide-react';
+import {
+  Users,
+  UserPlus,
+  Check,
+  ArrowRight,
+  X,
+  ShieldCheck,
+  RefreshCw,
+  History,
+  Eye,
+  EyeOff,
+  AlertCircle,
+} from 'lucide-react';
 
 interface UserManagementScreenProps {
   onNavigate: (screen: string) => void;
@@ -23,7 +40,12 @@ export const UserManagementScreen: React.FC<UserManagementScreenProps> = ({
   const [showAddModal, setShowAddModal] = useState(false);
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
+  const [newUsername, setNewUsername] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
   const [newRole, setNewRole] = useState<UserRole>('Data Scientist');
+  const [addError, setAddError] = useState<string | null>(null);
+  const [addingUser, setAddingUser] = useState(false);
   const [auditLogs, setAuditLogs] = useState<LoginAuditEntry[]>([]);
   const [totalAuditEvents, setTotalAuditEvents] = useState<number>(0);
   const [auditLoading, setAuditLoading] = useState<boolean>(false);
@@ -33,7 +55,28 @@ export const UserManagementScreen: React.FC<UserManagementScreenProps> = ({
   const loadAuditData = async () => {
     if (!canViewAudit) return;
     setAuditLoading(true);
-    const data = await fetchUserAudit(100);
+    const [data, liveRoster] = await Promise.all([fetchUserAudit(100), fetchUsers()]);
+    if (liveRoster && liveRoster.length > 0) {
+      setUsers(
+        liveRoster.map((u) => {
+          const validRole = (
+            Object.keys(ROLE_CONFIGURATIONS).includes(u.role)
+              ? u.role
+              : 'Radiologist / Clinician'
+          ) as UserRole;
+          return {
+            id: String(u.id),
+            name: u.full_name,
+            email: u.email,
+            role: validRole,
+            status: u.is_active ? 'Active' : 'Inactive',
+            lastActive: u.last_login_at
+              ? new Date(u.last_login_at).toLocaleString()
+              : 'Never signed in',
+          };
+        })
+      );
+    }
     if (data) {
       setAuditLogs(data.recent_logins);
       setTotalAuditEvents(data.total_events);
@@ -61,21 +104,47 @@ export const UserManagementScreen: React.FC<UserManagementScreenProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser?.role]);
 
-  const handleAddUser = (e: React.FormEvent) => {
+  const handleAddUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newName || !newEmail) return;
-    const user: SystemUser = {
-      id: 'USR-' + (users.length + 10),
-      name: newName,
-      email: newEmail,
-      role: newRole,
-      status: 'Active',
-      lastActive: 'Just now'
-    };
-    setUsers([user, ...users]);
-    setNewName('');
-    setNewEmail('');
-    setShowAddModal(false);
+    setAddError(null);
+    if (!newName.trim() || !newEmail.trim() || newPassword.length < 8) {
+      setAddError('Full name, valid email, and a password of at least 8 characters are required.');
+      return;
+    }
+
+    setAddingUser(true);
+    try {
+      const created = await createAdminUser({
+        full_name: newName.trim(),
+        email: newEmail.trim(),
+        username: newUsername.trim() || undefined,
+        password: newPassword,
+        role: newRole,
+      });
+      const validRole = (
+        Object.keys(ROLE_CONFIGURATIONS).includes(created.role)
+          ? created.role
+          : newRole
+      ) as UserRole;
+      const user: SystemUser = {
+        id: String(created.id),
+        name: created.full_name,
+        email: created.email,
+        role: validRole,
+        status: created.is_active ? 'Active' : 'Inactive',
+        lastActive: 'Ready to sign in',
+      };
+      setUsers((prev) => [user, ...prev.filter((u) => u.email.toLowerCase() !== user.email.toLowerCase())]);
+      setNewName('');
+      setNewEmail('');
+      setNewUsername('');
+      setNewPassword('');
+      setShowAddModal(false);
+    } catch (err) {
+      setAddError(err instanceof Error ? err.message : 'Failed to provision user account.');
+    } finally {
+      setAddingUser(false);
+    }
   };
 
   const getRoleBadgeStyle = (role: string) => {
@@ -219,6 +288,13 @@ export const UserManagementScreen: React.FC<UserManagementScreenProps> = ({
             </div>
 
             <form onSubmit={handleAddUser} className="space-y-3.5 text-xs">
+              {addError && (
+                <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2 text-red-700">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{addError}</span>
+                </div>
+              )}
+
               <div className="space-y-1">
                 <label className="block font-semibold text-[#252525]">Full Name</label>
                 <input
@@ -241,6 +317,40 @@ export const UserManagementScreen: React.FC<UserManagementScreenProps> = ({
                   className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#A91121]/20 focus:border-[#A91121] transition-all"
                   required
                 />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="block font-semibold text-[#252525]">Username (optional)</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. jdoe"
+                    value={newUsername}
+                    onChange={(e) => setNewUsername(e.target.value)}
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#A91121]/20 focus:border-[#A91121] transition-all"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block font-semibold text-[#252525]">Initial Password</label>
+                  <div className="relative">
+                    <input
+                      type={showNewPassword ? 'text' : 'password'}
+                      placeholder="Min 8 characters"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      minLength={8}
+                      required
+                      className="w-full px-3 pr-8 py-2 text-xs bg-white border border-slate-300 rounded-lg text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#A91121]/20 focus:border-[#A91121] transition-all"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPassword(!showNewPassword)}
+                      className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    >
+                      {showNewPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+                </div>
               </div>
 
               <div className="space-y-1">
@@ -277,9 +387,10 @@ export const UserManagementScreen: React.FC<UserManagementScreenProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-bold rounded-lg bg-[#A91121] text-white hover:bg-[#8B0E1B] transition-colors shadow-sm cursor-pointer"
+                  disabled={addingUser}
+                  className="px-4 py-2 text-xs font-bold rounded-lg bg-[#A91121] text-white hover:bg-[#8B0E1B] transition-colors shadow-sm cursor-pointer disabled:opacity-50"
                 >
-                  Provision User
+                  {addingUser ? 'Provisioning...' : 'Provision User'}
                 </button>
               </div>
             </form>

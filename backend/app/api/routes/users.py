@@ -13,7 +13,7 @@ router = APIRouter()
 @router.get(
     "/",
     response_model=list[UserRead],
-    dependencies=[Depends(require_roles(Role.ADMIN))],
+    dependencies=[Depends(require_roles(Role.ADMIN, Role.DEVELOPER))],
 )
 def list_users(db: DbSession, skip: int = 0, limit: int = Query(50, le=100)):
     return user_crud.list_users(db, skip=skip, limit=limit)
@@ -23,24 +23,31 @@ def list_users(db: DbSession, skip: int = 0, limit: int = Query(50, le=100)):
     "/",
     response_model=UserRead,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_roles(Role.ADMIN))],
+    dependencies=[Depends(require_roles(Role.ADMIN, Role.DEVELOPER))],
 )
 def create_user(payload: AdminUserCreate, db: DbSession):
     if user_crud.get_by_email(db, payload.email):
         raise HTTPException(status.HTTP_409_CONFLICT, "Email already registered")
+    if payload.username and payload.username.strip():
+        if user_crud.get_by_username(db, payload.username):
+            raise HTTPException(status.HTTP_409_CONFLICT, "Username already taken")
     return user_crud.create_user(
         db,
         email=payload.email,
         full_name=payload.full_name,
         password=payload.password,
         role=payload.role,
+        username=payload.username,
+        phone_number=payload.phone_number,
+        terms_accepted=True,
+        email_verified=True,
     )
 
 
 @router.patch(
     "/{user_id}/role",
     response_model=UserRead,
-    dependencies=[Depends(require_roles(Role.ADMIN))],
+    dependencies=[Depends(require_roles(Role.ADMIN, Role.DEVELOPER))],
 )
 def change_role(user_id: int, payload: RoleUpdate, db: DbSession):
     user = db.get(User, user_id)

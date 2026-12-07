@@ -1,6 +1,8 @@
 # StenoVision — Coronary Artery Segmentation and Stenosis Detection
 
 > **Built with pride by Group 2, Team 1 for the Infosys Springboard Virtual Internship 7.0 (Healthcare AI / Medical Image Analysis)**
+>
+> **Deployed Workstation:** [https://56-228-24-218.sslip.io/](https://56-228-24-218.sslip.io/)
 
 [![Build & Tests](https://img.shields.io/badge/Test%20Suite-8%2F8%20Passed%20(100%25)-success?style=for-the-badge&logo=pytest)](tests/)
 [![Backend](https://img.shields.io/badge/Backend-FastAPI%20%7C%20Python%203.11-009688?style=for-the-badge&logo=fastapi)](backend/)
