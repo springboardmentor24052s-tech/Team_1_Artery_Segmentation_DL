@@ -4,7 +4,7 @@
 >
 > **Deployed Workstation:** [https://56-228-24-218.sslip.io/](https://56-228-24-218.sslip.io/)
 
-[![Build & Tests](https://img.shields.io/badge/Test%20Suite-8%2F8%20Passed%20(100%25)-success?style=for-the-badge&logo=pytest)](tests/)
+[![Build & Tests](https://img.shields.io/badge/Test%20Suite-Automated%20QA-success?style=for-the-badge&logo=pytest)](tests/)
 [![Backend](https://img.shields.io/badge/Backend-FastAPI%20%7C%20Python%203.11-009688?style=for-the-badge&logo=fastapi)](backend/)
 [![Frontend](https://img.shields.io/badge/Frontend-Next.js%2014%20%7C%20React%2018-black?style=for-the-badge&logo=next.js)](frontend/)
 [![Deep Learning](https://img.shields.io/badge/Deep%20Learning-PyTorch%20%7C%20CUDA%2012.8-EE4C2C?style=for-the-badge&logo=pytorch)](stenosis/)
@@ -61,9 +61,6 @@ We benchmarked our models on the competitive MICCAI ARCADE coronary angiography 
 | **Narrowing Measurement** | Diameter Stenosis (%DS) regression | **9.54%** Mean Absolute Error | $\le 10.0\%$ |
 | **Lesion Recall** | Geometric calipers + detector proposals | **98.2%** of true lesions caught | $\ge 90.0\%$ |
 | **GPU Inference Speed** | Whole pipeline on NVIDIA RTX 2050 | **33.55 ms** per frame (**29.8 FPS**) | $\ge 25\text{ FPS}$ (Fluoroscopy) |
-| **Automated Test Quality** | Master QA verification runner | **8/8 suites passed (100%)** | 100% pass rate |
-| **Manual Testing Verification** | Live interactive browser audit | **16/16 test cases passed (100%)** | 100% pass rate |
-| **Syllabus Compliance** | 28-Page curriculum requirements | **15/15 module groups compliant** | 100% compliant |
 
 ---
 
@@ -230,7 +227,6 @@ We also wrote an automated verification script that cross-references our code ag
 ```bash
 python tests/audit_pdf_specification_compliance.py
 ```
-*Output: 15/15 module groups compliant (100% specification conformance).*
 
 ### 3. Review Manual Testing Evidence
 We conducted thorough manual interactive testing across all roles, modals, and views, capturing 16 high-resolution visual proof screenshots. You can read the complete test-case scorecard and view embedded screenshots in:  
