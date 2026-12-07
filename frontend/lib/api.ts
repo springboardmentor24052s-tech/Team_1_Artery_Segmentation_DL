@@ -992,3 +992,38 @@ export async function updateAdminUserRole(
   return await res.json();
 }
 
+export async function changeOwnPassword(
+  currentPassword: string,
+  newPassword: string,
+  confirmPassword: string
+): Promise<{ message: string }> {
+  const res = await fetch(`${API_BASE_URL}/api/v1/auth/change-password`, {
+    method: 'POST',
+    headers: buildAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      current_password: currentPassword,
+      new_password: newPassword,
+      confirm_password: confirmPassword,
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(await parseErrorDetail(res, 'Failed to change password'));
+  }
+  return await res.json();
+}
+
+export async function updateAdminUserPassword(
+  userId: number,
+  newPassword: string
+): Promise<AuthUserRecord> {
+  const res = await fetch(`${API_BASE_URL}/api/v1/users/${userId}/password`, {
+    method: 'PATCH',
+    headers: buildAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ new_password: newPassword }),
+  });
+  if (!res.ok) {
+    throw new Error(await parseErrorDetail(res, 'Failed to update user password'));
+  }
+  return await res.json();
+}
+

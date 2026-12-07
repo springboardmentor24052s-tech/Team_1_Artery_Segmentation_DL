@@ -2,10 +2,18 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import desc, func, select
 
 from app.api.deps import DbSession, require_roles
+from app.core.security import hash_password
 from app.crud import user as user_crud
 from app.models.audit_log import LoginAuditLog
 from app.models.user import Role, User
-from app.schemas.user import AdminUserCreate, LoginAuditEntry, RoleUpdate, UserAuditResponse, UserRead
+from app.schemas.user import (
+    AdminPasswordUpdate,
+    AdminUserCreate,
+    LoginAuditEntry,
+    RoleUpdate,
+    UserAuditResponse,
+    UserRead,
+)
 
 router = APIRouter()
 
@@ -54,6 +62,23 @@ def change_role(user_id: int, payload: RoleUpdate, db: DbSession):
     if user is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
     return user_crud.update_role(db, user, payload.role)
+
+
+@router.patch(
+    "/{user_id}/password",
+    response_model=UserRead,
+    dependencies=[Depends(require_roles(Role.ADMIN, Role.DEVELOPER))],
+)
+def admin_change_password(
+    user_id: int, payload: AdminPasswordUpdate, db: DbSession
+):
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
+    user.hashed_password = hash_password(payload.new_password)
+    db.commit()
+    db.refresh(user)
+    return user
 
 
 @router.get(

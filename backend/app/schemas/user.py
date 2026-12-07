@@ -78,6 +78,16 @@ class TwoFactorToggleRequest(BaseModel):
     enabled: bool
 
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=72)
+    new_password: str = Field(min_length=8, max_length=72)
+    confirm_password: str | None = Field(default=None, min_length=8, max_length=72)
+
+
+class AdminPasswordUpdate(BaseModel):
+    new_password: str = Field(min_length=8, max_length=72)
+
+
 class LoginAuditEntry(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

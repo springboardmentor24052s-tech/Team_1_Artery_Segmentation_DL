@@ -145,7 +145,8 @@ def init_db() -> None:
             else:
                 existing.role = p["role"]
                 existing.full_name = p["name"]
-                existing.hashed_password = get_password_hash(p["password"])
+                if not existing.hashed_password:
+                    existing.hashed_password = get_password_hash(p["password"])
                 existing.is_active = True
                 existing.email_verified = True
                 existing.terms_accepted = True

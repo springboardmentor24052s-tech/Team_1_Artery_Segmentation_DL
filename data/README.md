@@ -1,6 +1,15 @@
 # StenoVision Multi-Modality Cardiovascular Dataset Repository
 **Infosys Springboard Virtual Internship 7.0 | Healthcare AI Track**  
-**Lead AI Developer:** Sathiyamoorthi K | **Platform:** StenoVision v2.1  
+**Team:** Group 2, Team 1 | **Platform:** StenoVision v2.1  
+
+---
+
+## Why Full Datasets Are Not Included in This Repository
+
+The complete StenoVision training/benchmark datasets exceed GitHub's 100 MB per-file and repository size limits (~9+ GB total across 1,500 2D ARCADE angiograms/annotations/masks and 100 3D CCTA volumetric NIfTI patient scans totaling 8.62 GB). To keep the repository fast to clone while remaining immediately testable for both modalities, `data/` includes:
+
+- **2D X-Ray Coronary Angiography Samples (`2d_xray_angiograms/`):** 10 representative `512 x 512` grayscale coronary angiograms (`images/*.png`) paired with binary ground-truth lumen masks (`ground_truth_masks/*.png`) from the MICCAI ARCADE benchmark.
+- **3D CCTA Volumetric Samples (`3d_ccta_volumes/`):** Representative contrast-enhanced `.nii.gz` patient volumes and ground-truth vascular lumen masks (`sample_case_PA000296/` and `sample_case_PA000082/`), along with `train_manifest.json`, `val_manifest.json`, `test_manifest.json`, and `dataset_summary.json`.
 
 ---
 

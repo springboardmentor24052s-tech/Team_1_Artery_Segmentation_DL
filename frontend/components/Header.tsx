@@ -2,9 +2,26 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
-import { ChevronDown, Shield, Stethoscope, Cpu, ShieldCheck, Terminal, LogOut, Lock, Menu, User as UserIcon } from 'lucide-react';
+import {
+  ChevronDown,
+  Shield,
+  Stethoscope,
+  Cpu,
+  ShieldCheck,
+  Terminal,
+  LogOut,
+  Lock,
+  Menu,
+  KeyRound,
+  Eye,
+  EyeOff,
+  X,
+  AlertCircle,
+  CheckCircle2,
+} from 'lucide-react';
 import { SystemUser } from '@/lib/mockData';
 import { UserRole } from '@/lib/permissions';
+import { changeOwnPassword } from '@/lib/api';
 import { UserAvatar } from './UserAvatar';
 
 interface HeaderProps {
@@ -25,7 +42,38 @@ export const Header: React.FC<HeaderProps> = ({
   headerActions,
 }) => {
   const [profileOpen, setProfileOpen] = useState(false);
+  const [showChangePwModal, setShowChangePwModal] = useState(false);
+  const [currentPw, setCurrentPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [confirmNewPw, setConfirmNewPw] = useState('');
+  const [showCurrentPw, setShowCurrentPw] = useState(false);
+  const [showNewPw, setShowNewPw] = useState(false);
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [pwSuccess, setPwSuccess] = useState<string | null>(null);
   const profileRef = useRef<HTMLDivElement>(null);
+
+  const handleChangeOwnPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwError(null);
+    setPwSuccess(null);
+    if (newPw !== confirmNewPw) {
+      setPwError('New password and confirmation do not match.');
+      return;
+    }
+    setPwSaving(true);
+    try {
+      const res = await changeOwnPassword(currentPw, newPw, confirmNewPw);
+      setPwSuccess(res.message);
+      setCurrentPw('');
+      setNewPw('');
+      setConfirmNewPw('');
+    } catch (err) {
+      setPwError(err instanceof Error ? err.message : 'Failed to change password.');
+    } finally {
+      setPwSaving(false);
+    }
+  };
 
   // Close profile dropdown on outside click
   useEffect(() => {
@@ -148,6 +196,21 @@ export const Header: React.FC<HeaderProps> = ({
                 </div>
               </div>
 
+              {/* Change Password Button */}
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileOpen(false);
+                  setPwError(null);
+                  setPwSuccess(null);
+                  setShowChangePwModal(true);
+                }}
+                className="w-full flex items-center justify-center gap-2 py-2 px-3 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold text-xs rounded-xl border border-slate-200 transition-colors cursor-pointer"
+              >
+                <KeyRound className="w-3.5 h-3.5 text-[#A91121]" />
+                <span>Change Password</span>
+              </button>
+
               {/* Sign Out Button */}
               {onLogout && (
                 <button
@@ -177,6 +240,120 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         )}
       </div>
+
+      {/* Change Own Password Modal */}
+      {showChangePwModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-2xl w-full max-w-md space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-red-50 text-[#A91121]">
+                  <KeyRound className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-[#252525]">Change Account Password</h3>
+                  <p className="text-xs text-slate-500">{currentUser.email}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowChangePwModal(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleChangeOwnPassword} className="space-y-3.5 text-xs">
+              {pwError && (
+                <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2 text-red-700">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{pwError}</span>
+                </div>
+              )}
+              {pwSuccess && (
+                <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg flex items-center gap-2 text-emerald-700">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>{pwSuccess}</span>
+                </div>
+              )}
+
+              <div className="space-y-1">
+                <label className="block font-semibold text-[#252525]">Current Password</label>
+                <div className="relative">
+                  <input
+                    type={showCurrentPw ? 'text' : 'password'}
+                    value={currentPw}
+                    onChange={(e) => setCurrentPw(e.target.value)}
+                    placeholder="Enter current password"
+                    required
+                    className="w-full px-3 pr-9 py-2 text-xs bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:border-[#A91121]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCurrentPw(!showCurrentPw)}
+                    className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
+                    {showCurrentPw ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block font-semibold text-[#252525]">New Password</label>
+                <div className="relative">
+                  <input
+                    type={showNewPw ? 'text' : 'password'}
+                    value={newPw}
+                    onChange={(e) => setNewPw(e.target.value)}
+                    placeholder="Create a new password (8+ chars)"
+                    minLength={8}
+                    required
+                    className="w-full px-3 pr-9 py-2 text-xs bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:border-[#A91121]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPw(!showNewPw)}
+                    className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
+                    {showNewPw ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block font-semibold text-[#252525]">Confirm New Password</label>
+                <input
+                  type="password"
+                  value={confirmNewPw}
+                  onChange={(e) => setConfirmNewPw(e.target.value)}
+                  placeholder="Re-enter new password"
+                  minLength={8}
+                  required
+                  className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:border-[#A91121]"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setShowChangePwModal(false)}
+                  className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={pwSaving}
+                  className="px-4 py-2 text-xs font-bold rounded-lg bg-[#A91121] text-white hover:bg-[#8B0E1B] shadow-sm cursor-pointer disabled:opacity-50"
+                >
+                  {pwSaving ? 'Updating...' : 'Update Password'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </header>
   );
 };

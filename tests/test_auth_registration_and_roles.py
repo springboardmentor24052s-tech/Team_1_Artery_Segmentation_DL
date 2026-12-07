@@ -152,3 +152,50 @@ def test_register_verify_username_login_2fa_and_admin_provisioned_role():
         assert me_res.status_code == 200
         assert me_res.json()["role"] == "Data Scientist"
         assert me_res.json()["email"] == provisioned_email
+
+        # 9. Newly created user changes own password
+        own_new_pw = "NewSelfChanged999!"
+        chg_res = client.post(
+            "/api/v1/auth/change-password",
+            json={
+                "current_password": provisioned_pw,
+                "new_password": own_new_pw,
+                "confirm_password": own_new_pw,
+            },
+            headers={"Authorization": f"Bearer {member_token}"},
+        )
+        assert chg_res.status_code == 200, chg_res.text
+        relogin = client.post(
+            "/api/v1/auth/login",
+            data={"username": provisioned_email, "password": own_new_pw},
+        )
+        assert relogin.status_code == 200
+
+        # 10. Admin changes password for an old seeded user (and restores it)
+        users_list = client.get(
+            "/api/v1/users/",
+            headers={"Authorization": f"Bearer {admin_token}"},
+        )
+        assert users_list.status_code == 200
+        old_user = next(u for u in users_list.json() if u["email"] == "d.chen@stenovision.org")
+        temp_old_pw = "TempChenPass2026!"
+        adm_pw_res = client.patch(
+            f"/api/v1/users/{old_user['id']}/password",
+            json={"new_password": temp_old_pw},
+            headers={"Authorization": f"Bearer {admin_token}"},
+        )
+        assert adm_pw_res.status_code == 200, adm_pw_res.text
+
+        old_user_login = client.post(
+            "/api/v1/auth/login",
+            data={"username": "d.chen@stenovision.org", "password": temp_old_pw},
+        )
+        assert old_user_login.status_code == 200
+
+        # Restore default seeded password for d.chen@stenovision.org
+        restore_res = client.patch(
+            f"/api/v1/users/{old_user['id']}/password",
+            json={"new_password": "chenpassword123"},
+            headers={"Authorization": f"Bearer {admin_token}"},
+        )
+        assert restore_res.status_code == 200

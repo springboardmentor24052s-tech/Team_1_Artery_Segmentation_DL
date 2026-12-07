@@ -8,6 +8,7 @@ import {
   fetchUserAudit,
   fetchUsers,
   LoginAuditEntry,
+  updateAdminUserPassword,
 } from '@/lib/api';
 import { DataTable, Column } from '../DataTable';
 import { StatusIndicator } from '../StatusIndicator';
@@ -24,6 +25,8 @@ import {
   Eye,
   EyeOff,
   AlertCircle,
+  KeyRound,
+  CheckCircle2,
 } from 'lucide-react';
 
 interface UserManagementScreenProps {
@@ -49,6 +52,12 @@ export const UserManagementScreen: React.FC<UserManagementScreenProps> = ({
   const [auditLogs, setAuditLogs] = useState<LoginAuditEntry[]>([]);
   const [totalAuditEvents, setTotalAuditEvents] = useState<number>(0);
   const [auditLoading, setAuditLoading] = useState<boolean>(false);
+  const [passwordTargetUser, setPasswordTargetUser] = useState<SystemUser | null>(null);
+  const [adminNewPassword, setAdminNewPassword] = useState('');
+  const [showAdminNewPassword, setShowAdminNewPassword] = useState(false);
+  const [passwordSaving, setPasswordSaving] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
 
   const canViewAudit = canManageUsers(currentUser?.role);
 
@@ -147,6 +156,32 @@ export const UserManagementScreen: React.FC<UserManagementScreenProps> = ({
     }
   };
 
+  const handleAdminUpdatePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!passwordTargetUser) return;
+    setPasswordError(null);
+    setPasswordSuccess(null);
+    if (adminNewPassword.length < 8) {
+      setPasswordError('New password must be at least 8 characters.');
+      return;
+    }
+    const numericId = Number(passwordTargetUser.id);
+    if (!Number.isFinite(numericId)) {
+      setPasswordError('Cannot update password for an unpersisted local user.');
+      return;
+    }
+    setPasswordSaving(true);
+    try {
+      await updateAdminUserPassword(numericId, adminNewPassword);
+      setPasswordSuccess(`Password updated for ${passwordTargetUser.email}.`);
+      setAdminNewPassword('');
+    } catch (err) {
+      setPasswordError(err instanceof Error ? err.message : 'Failed to update password.');
+    } finally {
+      setPasswordSaving(false);
+    }
+  };
+
   const getRoleBadgeStyle = (role: string) => {
     switch (role) {
       case 'Developer':
@@ -217,7 +252,22 @@ export const UserManagementScreen: React.FC<UserManagementScreenProps> = ({
         }
 
         return (
-          <div className="text-right">
+          <div className="flex items-center justify-end gap-2">
+            {canManageUsers(currentUser?.role) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPasswordTargetUser(row);
+                  setAdminNewPassword('');
+                  setPasswordError(null);
+                  setPasswordSuccess(null);
+                }}
+                className="px-2.5 py-1 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md transition-colors inline-flex items-center gap-1 border border-slate-200 cursor-pointer"
+                title={`Change password for ${row.email}`}
+              >
+                <KeyRound className="w-3 h-3 text-[#A91121]" /> Password
+              </button>
+            )}
             {isCurrent ? (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-emerald-700 bg-emerald-50 rounded border border-emerald-200">
                 <Check className="w-3.5 h-3.5" /> Active Persona
@@ -404,6 +454,88 @@ export const UserManagementScreen: React.FC<UserManagementScreenProps> = ({
         columns={columns}
         keyExtractor={(row) => row.id}
       />
+
+      {/* Admin Change User Password Modal */}
+      {passwordTargetUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-2xl w-full max-w-md space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-red-50 text-[#A91121]">
+                  <KeyRound className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-[#252525]">Change User Password</h3>
+                  <p className="text-xs text-slate-500">
+                    {passwordTargetUser.name} ({passwordTargetUser.email})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPasswordTargetUser(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAdminUpdatePassword} className="space-y-3.5 text-xs">
+              {passwordError && (
+                <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2 text-red-700">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{passwordError}</span>
+                </div>
+              )}
+              {passwordSuccess && (
+                <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg flex items-center gap-2 text-emerald-700">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>{passwordSuccess}</span>
+                </div>
+              )}
+
+              <div className="space-y-1">
+                <label className="block font-semibold text-[#252525]">New Password</label>
+                <div className="relative">
+                  <input
+                    type={showAdminNewPassword ? 'text' : 'password'}
+                    value={adminNewPassword}
+                    onChange={(e) => setAdminNewPassword(e.target.value)}
+                    placeholder="Enter new password (min 8 chars)"
+                    minLength={8}
+                    required
+                    className="w-full px-3 pr-9 py-2 text-xs bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:border-[#A91121]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowAdminNewPassword(!showAdminNewPassword)}
+                    className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
+                    {showAdminNewPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setPasswordTargetUser(null)}
+                  className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={passwordSaving}
+                  className="px-4 py-2 text-xs font-bold rounded-lg bg-[#A91121] text-white hover:bg-[#8B0E1B] shadow-sm cursor-pointer disabled:opacity-50"
+                >
+                  {passwordSaving ? 'Saving...' : 'Update Password'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* All-Users Login Audit Log (Administrator & Developer) */}
       {canViewAudit && (

@@ -24,6 +24,7 @@ from app.crud import user as user_crud
 from app.models.audit_log import LoginAuditLog
 from app.models.user import Role, User
 from app.schemas.user import (
+    ChangePasswordRequest,
     ForgotPasswordRequest,
     RegisterResponse,
     ResendOtpRequest,
@@ -402,6 +403,27 @@ def reset_password(payload: ResetPasswordRequest, db: DbSession):
     user.email_verified = True
     db.commit()
     return {"message": "Password updated successfully. You may now sign in."}
+
+
+@router.post("/change-password")
+def change_own_password(
+    payload: ChangePasswordRequest, current_user: CurrentUser, db: DbSession
+):
+    if not verify_password(payload.current_password, current_user.hashed_password):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "Current password is incorrect"
+        )
+    if (
+        payload.confirm_password is not None
+        and payload.new_password != payload.confirm_password
+    ):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "New password and confirmation do not match",
+        )
+    current_user.hashed_password = hash_password(payload.new_password)
+    db.commit()
+    return {"message": "Password changed successfully."}
 
 
 @router.get("/me", response_model=UserRead)
